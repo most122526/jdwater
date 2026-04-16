@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <title>校园节水监控系统 | 智慧水务 | 节点独立累计</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Poppins', 'Inter', system-ui, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #d4ece4 0%, #b8dfd1 100%);
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(14px);
+            border-radius: 2rem;
+            border: 1px solid rgba(80, 140, 110, 0.4);
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255,255,255,0.7);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .dashboard {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .node-tabs {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .node-btn {
+            background: rgba(30, 70, 60, 0.75);
+            border: none;
+            padding: 12px 28px;
+            border-radius: 60px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #e2f3ef;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .node-btn.active {
+            background: #2b8c78;
+            color: white;
+            box-shadow: 0 6px 14px rgba(43,140,120,0.4);
+        }
+        .node-btn:hover { transform: translateY(-2px); background: #328f7c; }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .kpi-card {
+            background: rgba(255,255,250,0.9);
+            border-radius: 1.5rem;
+            padding: 18px;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            border: 1px solid rgba(80,140,120,0.3);
+        }
+        .kpi-title { font-size: 0.8rem; text-transform: uppercase; color: #2c7a64; }
+        .kpi-value { font-size: 2.2rem; font-weight: 700; color: #1c6b5a; margin: 8px 0; font-family: monospace; }
+        .unit { font-size: 0.8rem; color: #5f8b7c; }
+
+        .control-panel {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0,0,0,0.2);
+            border-radius: 1.5rem;
+            padding: 16px;
+            margin-top: 16px;
+        }
+        .btn-pump {
+            background: #1d6e5c;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-pump.on { background: #2a9d8f; }
+        .btn-pump.off { background: #c0392b; }
+        .btn-clear { background: #e67e22; }
+        .threshold-group {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            background: rgba(255,255,240,0.7);
+            padding: 6px 16px;
+            border-radius: 40px;
+        }
+        .alert-badge {
+            background: #e34d3a;
+            border-radius: 40px;
+            padding: 6px 18px;
+            color: white;
+            font-weight: bold;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; box-shadow: 0 0 8px #ff6b4a; }
+            100% { opacity: 0.7; }
+        }
+
+        .chart-container { width: 100%; height: 320px; margin: 20px 0; }
+        .stats-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin: 16px 0;
+        }
+        .stat-card {
+            background: #eef3f1;
+            border-radius: 1.2rem;
+            padding: 12px 20px;
+            flex: 1;
+            text-align: center;
+        }
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255,255,245,0.8);
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        .report-table th, .report-table td {
+            padding: 10px;
+            text-align: center;
+            border-bottom: 1px solid #cfe3db;
+        }
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .badge-success { background: #2a9d8f; color: white; padding: 4px 12px; border-radius: 30px; }
+        .custom-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: #ffd966;
+            padding: 10px 20px;
+            border-radius: 40px;
+            z-index: 2000;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="glass-card">
+        <div class="flex-between">
+            <h1 style="color:#1f6e5c;">💧 校园节水监控系统 · 智慧水务</h1>
+            <div><span id="sysStatus" class="badge-success">● 等待连接</span></div>
+        </div>
+        <div style="font-size:0.8rem;">📡 巴法云主题: jiedianshuju / jiedianctrl | 各节点独立累计用水量</div>
+    </div>
+
+    <div class="glass-card">
+        <div class="node-tabs">
+            <button class="node-btn active" data-node="toilet">🚻 卫生间</button>
+            <button class="node-btn" data-node="canteen">🍽️ 食堂</button>
+            <button class="node-btn" data-node="greenbelt">🌿 绿化带</button>
+        </div>
+        <div class="kpi-grid" id="realtimeKpi"></div>
+        <div class="control-panel">
+            <div>
+                <button id="pumpOnBtn" class="btn-pump on">🔛 开泵 (A1)</button>
+                <button id="pumpOffBtn" class="btn-pump off">⛔ 关泵 (A2)</button>
+                <button id="clearWaterBtn" class="btn-pump btn-clear">🗑️ 清除当前节点累计流量</button>
+            </div>
+            <div class="threshold-group">
+                <span>🚨 水流量阈值 (L/s):</span>
+                <input type="number" id="flowThreshold" value="5.0" step="0.5" style="width: 90px;">
+                <button id="setThresholdBtn" class="btn-pump" style="background:#e67e22;">设置</button>
+            </div>
+            <div id="alertArea"></div>
+        </div>
+    </div>
+
+    <!-- 实时水流量曲线 -->
+    <div class="glass-card">
+        <h3>📈 实时水流量曲线 (当前节点)</h3>
+        <div id="flowTrendChart" class="chart-container" style="height: 280px;"></div>
+        <div style="font-size:0.7rem; text-align:center;">⏱️ 最近30次数据点 | 切换节点后独立记录</div>
+    </div>
+
+    <div class="glass-card">
+        <div class="flex-between">
+            <h3>📊 用水量统计分析</h3>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn-pump" id="dailyStat">日统计</button>
+                <button class="btn-pump" id="weeklyStat">周统计</button>
+                <button class="btn-pump" id="monthlyStat">月统计</button>
+                <button class="btn-pump" id="yearlyStat">年统计</button>
+                <button class="btn-pump" id="customStat">自定义</button>
+                <input type="text" id="dateRange" placeholder="选择起止日期" style="width: 200px;">
+            </div>
+        </div>
+        <div class="stats-panel">
+            <div class="stat-card">📅 统计周期: <span id="statPeriodLabel">今日</span></div>
+            <div class="stat-card">💧 总用水量: <span id="totalWater">0</span> L</div>
+            <div class="stat-card">🏆 当日节水量: <span id="savedWater">0</span> L</div>
+            <div class="stat-card">⏰ 用水高峰期: <span id="peakHour">—</span></div>
+        </div>
+        <div id="waterChart" class="chart-container"></div>
+        <div id="reportArea" style="margin-top: 20px;">
+            <h4>📋 用水明细报表</h4>
+            <div style="overflow-x: auto;">
+                <table class="report-table" id="reportTable">
+                    <thead><tr><th>日期</th><th>用水量(L)</th><th>时段特征</th></tr></thead>
+                    <tbody><tr><td colspan="3">暂无数据</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ========== 巴法云配置 ==========
+    const UID = "28449f804baf4a4a87efedc38a9e60ac";
+    const DATA_TOPIC = "jiedianshuju";
+    const CTRL_TOPIC = "jiedianctrl";
+    
+    // 节点数据结构：每个节点独立存储用水量、环境数据、用水历史、流量历史
+    const NODES = {
+        toilet: { name: "卫生间", waterUsed: 0, soilMoisture: 0, temp: 0, humidity: 0, history: [], flowHistory: [] },
+        canteen: { name: "食堂", waterUsed: 0, soilMoisture: 0, temp: 0, humidity: 0, history: [], flowHistory: [] },
+        greenbelt: { name: "绿化带", waterUsed: 0, soilMoisture: 0, temp: 0, humidity: 0, history: [], flowHistory: [] }
+    };
+    
+    let currentNode = "toilet";
+    let currentFlow = 0;
+    let flowThreshold = 5.0;
+    let alarmActive = false;
+    let lastFetchTime = Date.now();
+    
+    // 图表实例
+    let flowChart = null;
+    let waterBarChart = null;
+    
+    // 统计周期状态
+    let currentStatType = "day";
+    let currentStatStart = null, currentStatEnd = null;
+    
+    // ========== 辅助函数 ==========
+    function showToast(msg, isError = false) {
+        let toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        toast.style.background = isError ? 'rgba(200,60,50,0.9)' : 'rgba(0,0,0,0.8)';
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2500);
+    }
+    
+    // 存储/加载历史用水记录（按节点）
+    function saveHistoryToStorage() {
+        for (let key of Object.keys(NODES)) {
+            localStorage.setItem(`water_history_${key}`, JSON.stringify(NODES[key].history));
+            localStorage.setItem(`water_used_${key}`, NODES[key].waterUsed.toString());
+        }
+    }
+    
+    function loadHistoryFromStorage() {
+        for (let key of Object.keys(NODES)) {
+            const storedHist = localStorage.getItem(`water_history_${key}`);
+            if (storedHist) {
+                NODES[key].history = JSON.parse(storedHist);
+            } else {
+                // 生成模拟最近30天数据
+                let hist = [];
+                for (let i = 0; i < 30; i++) {
+                    let date = new Date();
+                    date.setDate(date.getDate() - i);
+                    let dateStr = date.toISOString().slice(0,10);
+                    let water = 200 + Math.random() * 600;
+                    hist.push({ date: dateStr, totalWater: water, dailyUsage: water });
+                }
+                NODES[key].history = hist;
+            }
+            const storedUsed = localStorage.getItem(`water_used_${key}`);
+            if (storedUsed && !isNaN(parseFloat(storedUsed))) {
+                NODES[key].waterUsed = parseFloat(storedUsed);
+            } else {
+                NODES[key].waterUsed = 0;
+            }
+        }
+        saveHistoryToStorage();
+    }
+    
+    // 添加每日用水记录
+    function addWaterRecord(nodeKey, date, increment) {
+        let node = NODES[nodeKey];
+        let existing = node.history.find(rec => rec.date === date);
+        if (existing) {
+            existing.totalWater += increment;
+            existing.dailyUsage = existing.totalWater;
+        } else {
+            node.history.push({ date: date, totalWater: increment, dailyUsage: increment });
+        }
+        node.history.sort((a,b) => new Date(a.date) - new Date(b.date));
+        saveHistoryToStorage();
+    }
+    
+    // 更新用水量积分（每个节点独立累加）
+    function updateWaterUsage(nodeKey, flowLps, deltaSec) {
+        if (flowLps <= 0) return;
+        let increment = flowLps * deltaSec;
+        if (increment > 0) {
+            NODES[nodeKey].waterUsed += increment;
+            let today = new Date().toISOString().slice(0,10);
+            addWaterRecord(nodeKey, today, increment);
+            saveHistoryToStorage();
+        }
+    }
+    
+    // 清除当前节点的累计流量
+    function clearCurrentNodeWater() {
+        NODES[currentNode].waterUsed = 0;
+        saveHistoryToStorage();
+        refreshUI();
+        showToast(`已清除 ${NODES[currentNode].name} 的累计用水量`, false);
+    }
+    
+    // 添加流量历史点（每个节点独立）
+    function addFlowHistory(nodeKey, flowValue) {
+        let node = NODES[nodeKey];
+        let now = new Date();
+        let timeStr = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+        node.flowHistory.push({ time: timeStr, flow: flowValue });
+        if (node.flowHistory.length > 30) node.flowHistory.shift();
+        if (nodeKey === currentNode) {
+            updateFlowChart();
+        }
+    }
+    
+    // 更新实时流量曲线图
+    function updateFlowChart() {
+        if (!flowChart) return;
+        let node = NODES[currentNode];
+        let times = node.flowHistory.map(p => p.time);
+        let flows = node.flowHistory.map(p => p.flow);
+        flowChart.setOption({
+            xAxis: { data: times, name: '时间' },
+            series: [{ data: flows, type: 'line', smooth: true, lineStyle: { color: '#e67e22', width: 3 }, areaStyle: { opacity: 0.2 } }]
+        });
+    }
+    
+    // 连续发送3次关泵指令
+    async function sendClosePumpMultiple() {
+        for (let i = 0; i < 3; i++) {
+            await sendCommand("A2", false);
+            await new Promise(resolve => setTimeout(resolve, 300)); // 间隔300ms
+        }
+        showToast("已连续发送3次关泵指令", true);
+    }
+    
+    // 超限报警关阀（连续3次）
+    async function checkFlowAlarm(flow) {
+        if (flow > flowThreshold && !alarmActive) {
+            alarmActive = true;
+            showToast(`⚠️ 水流量超限 (${flow.toFixed(2)} > ${flowThreshold})，连续关泵3次！`, true);
+            document.getElementById('alertArea').innerHTML = `<div class="alert-badge">🚨 超限报警！自动连续关阀</div>`;
+            await sendClosePumpMultiple();
+            setTimeout(() => {
+                alarmActive = false;
+                document.getElementById('alertArea').innerHTML = "";
+            }, 8000);
+        } else if (flow <= flowThreshold && alarmActive) {
+            alarmActive = false;
+            document.getElementById('alertArea').innerHTML = "";
+        }
+    }
+    
+    // 巴法云指令下发（可选是否弹提示）
+    async function sendCommand(cmd, showMsg = true) {
+        try {
+            const params = new URLSearchParams();
+            params.append('uid', UID);
+            params.append('topic', CTRL_TOPIC);
+            params.append('type', '3');
+            params.append('msg', cmd);
+            const resp = await fetch('https://apis.bemfa.com/va/postmsg', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: params
+            });
+            if (resp.ok && showMsg) {
+                showToast(`指令 ${cmd} 下发成功`);
+            }
+            return true;
+        } catch(e) {
+            if (showMsg) showToast(`下发失败`, true);
+            return false;
+        }
+    }
+    
+    // 刷新KPI卡片
+    function refreshUI() {
+        let node = NODES[currentNode];
+        document.getElementById('realtimeKpi').innerHTML = `
+            <div class="kpi-card"><div class="kpi-title">💧 当前水流量</div><div class="kpi-value">${currentFlow.toFixed(2)}</div><div class="unit">L/s</div></div>
+            <div class="kpi-card"><div class="kpi-title">🌱 土壤湿度</div><div class="kpi-value">${node.soilMoisture.toFixed(1)}</div><div class="unit">%</div></div>
+            <div class="kpi-card"><div class="kpi-title">🌡️ 空气温度</div><div class="kpi-value">${node.temp.toFixed(1)}</div><div class="unit">°C</div></div>
+            <div class="kpi-card"><div class="kpi-title">💨 空气湿度</div><div class="kpi-value">${node.humidity.toFixed(1)}</div><div class="unit">%</div></div>
+            <div class="kpi-card"><div class="kpi-title">📉 累计用水量(今日)</div><div class="kpi-value">${node.waterUsed.toFixed(1)}</div><div class="unit">升</div></div>
+            <div class="kpi-card"><div class="kpi-title">🏅 当日节水量</div><div class="kpi-value">${Math.max(0, 2000 - node.waterUsed).toFixed(1)}</div><div class="unit">升</div></div>
+        `;
+        updateStatistics();
+    }
+    
+    // 用水量统计（柱状图+报表）
+    function updateStatistics() {
+        let history = NODES[currentNode].history;
+        let startDate, endDate;
+        const now = new Date();
+        if (currentStatType === "day") {
+            startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            document.getElementById('statPeriodLabel').innerText = "今日";
+        } else if (currentStatType === "week") {
+            let day = now.getDay();
+            startDate = new Date(now);
+            startDate.setDate(now.getDate() - day + (day===0?-6:1));
+            startDate.setHours(0,0,0,0);
+            endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + 7);
+            document.getElementById('statPeriodLabel').innerText = "本周";
+        } else if (currentStatType === "month") {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth()+1, 1);
+            document.getElementById('statPeriodLabel').innerText = "本月";
+        } else if (currentStatType === "year") {
+            startDate = new Date(now.getFullYear(), 0, 1);
+            endDate = new Date(now.getFullYear()+1, 0, 1);
+            document.getElementById('statPeriodLabel').innerText = "本年";
+        } else if (currentStatType === "custom" && currentStatStart && currentStatEnd) {
+            startDate = currentStatStart;
+            endDate = currentStatEnd;
+            document.getElementById('statPeriodLabel').innerHTML = `自定义 ${startDate.toLocaleDateString()} 至 ${endDate.toLocaleDateString()}`;
+        } else {
+            startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
+        }
+        
+        let filtered = history.filter(rec => {
+            let recDate = new Date(rec.date);
+            return recDate >= startDate && recDate < endDate;
+        });
+        let total = filtered.reduce((sum, rec) => sum + rec.totalWater, 0);
+        document.getElementById('totalWater').innerText = total.toFixed(1);
+        let target = currentStatType==="day"?2000:(currentStatType==="week"?14000:(currentStatType==="month"?60000:300000));
+        let saved = Math.max(0, target - total);
+        document.getElementById('savedWater').innerText = saved.toFixed(1);
+        
+        let peakHourStr = "未识别";
+        if (filtered.length > 0) {
+            let maxRec = filtered.reduce((a,b) => a.totalWater > b.totalWater ? a : b);
+            peakHourStr = `${maxRec.date} 用水量 ${maxRec.totalWater.toFixed(0)}L`;
+        }
+        document.getElementById('peakHour').innerText = peakHourStr;
+        
+        if (!waterBarChart) {
+            waterBarChart = echarts.init(document.getElementById('waterChart'));
+        }
+        let categories = filtered.map(rec => rec.date);
+        let values = filtered.map(rec => rec.totalWater);
+        waterBarChart.setOption({
+            tooltip: { trigger: 'axis' },
+            xAxis: { type: 'category', data: categories, name: '日期' },
+            yAxis: { type: 'value', name: '用水量 (L)' },
+            series: [{ type: 'bar', data: values, itemStyle: { color: '#2a9d8f', borderRadius: [8,8,0,0] }, label: { show: true } }],
+            title: { text: `${NODES[currentNode].name} 用水趋势`, left: 'center' }
+        });
+        
+        let tableHtml = `<thead><tr><th>日期</th><th>用水量(L)</th><th>时段特征</th></thead><tbody>`;
+        if (filtered.length === 0) tableHtml += `<td><td colspan="3">暂无数据</td></tr>`;
+        else {
+            filtered.forEach(rec => {
+                let feature = (rec.totalWater > 500) ? "高峰期" : (rec.totalWater < 200 ? "低峰" : "正常");
+                tableHtml += `<tr><td>${rec.date}</td><td>${rec.totalWater.toFixed(1)}</td><td>${feature}</td></tr>`;
+            });
+        }
+        tableHtml += `</tbody>`;
+        document.getElementById('reportTable').innerHTML = tableHtml;
+    }
+    
+    // 巴法云轮询
+    let lastRawMsg = "";
+    async function fetchBemfaData() {
+        try {
+            const url = `https://apis.bemfa.com/va/getmsg?uid=${UID}&topic=${DATA_TOPIC}&type=3&num=1`;
+            const resp = await fetch(url);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const json = await resp.json();
+            if (json && json.data && json.data.length > 0) {
+                const latest = json.data[0].msg;
+                if (latest && latest !== lastRawMsg) {
+                    lastRawMsg = latest;
+                    document.getElementById('sysStatus').innerHTML = "● 已连接 实时接收";
+                    let parts = latest.split('#').filter(p => p !== "");
+                    if (parts.length >= 4) {
+                        let flow = parseFloat(parts[0]);
+                        let soil = parseFloat(parts[1]);
+                        let temp = parseFloat(parts[2]);
+                        let hum = parseFloat(parts[3]);
+                        if (!isNaN(flow) && !isNaN(soil) && !isNaN(temp) && !isNaN(hum)) {
+                            let node = NODES[currentNode];
+                            node.soilMoisture = soil;
+                            node.temp = temp;
+                            node.humidity = hum;
+                            let now = Date.now();
+                            let deltaSec = Math.min(5, (now - lastFetchTime) / 1000);
+                            if (deltaSec > 0 && deltaSec < 10) {
+                                updateWaterUsage(currentNode, flow, deltaSec);
+                            }
+                            lastFetchTime = now;
+                            currentFlow = flow;
+                            addFlowHistory(currentNode, flow);
+                            await checkFlowAlarm(flow);
+                            refreshUI();
+                        }
+                    }
+                }
+            }
+        } catch(e) {
+            console.error(e);
+            document.getElementById('sysStatus').innerHTML = "⚠️ 连接异常";
+        }
+    }
+    
+    let intervalId = null;
+    function startPolling() {
+        if (intervalId) clearInterval(intervalId);
+        intervalId = setInterval(fetchBemfaData, 1500);
+        fetchBemfaData();
+    }
+    
+    // 初始化图表
+    function initCharts() {
+        let flowChartDom = document.getElementById('flowTrendChart');
+        flowChart = echarts.init(flowChartDom);
+        flowChart.setOption({
+            tooltip: { trigger: 'axis' },
+            xAxis: { type: 'category', name: '时间' },
+            yAxis: { type: 'value', name: '流量 (L/s)' },
+            series: [{ type: 'line', smooth: true, lineStyle: { color: '#e67e22', width: 3 }, areaStyle: { opacity: 0.2 }, data: [] }]
+        });
+        waterBarChart = echarts.init(document.getElementById('waterChart'));
+    }
+    
+    // 节点切换
+    function initNodeSwitching() {
+        document.querySelectorAll('.node-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.node-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentNode = btn.getAttribute('data-node');
+                // 刷新当前节点的数据
+                let node = NODES[currentNode];
+                currentFlow = 0; // 等待下个数据包更新
+                refreshUI();
+                updateFlowChart();
+                updateStatistics();
+            });
+        });
+    }
+    
+    // 统计按钮
+    function initStatButtons() {
+        document.getElementById('dailyStat').onclick = () => { currentStatType = "day"; updateStatistics(); };
+        document.getElementById('weeklyStat').onclick = () => { currentStatType = "week"; updateStatistics(); };
+        document.getElementById('monthlyStat').onclick = () => { currentStatType = "month"; updateStatistics(); };
+        document.getElementById('yearlyStat').onclick = () => { currentStatType = "year"; updateStatistics(); };
+        document.getElementById('customStat').onclick = () => {
+            let range = document.getElementById('dateRange').value;
+            if (range && range.includes('至')) {
+                let [startStr, endStr] = range.split('至');
+                currentStatStart = new Date(startStr.trim());
+                currentStatEnd = new Date(endStr.trim());
+                currentStatEnd.setDate(currentStatEnd.getDate() + 1);
+                currentStatType = "custom";
+                updateStatistics();
+            } else {
+                showToast("请先选择自定义日期范围", true);
+            }
+        };
+        flatpickr("#dateRange", { mode: "range", dateFormat: "Y-m-d", locale: "zh" });
+    }
+    
+    // 远程控制
+    function initControls() {
+        document.getElementById('pumpOnBtn').onclick = () => sendCommand("A1");
+        document.getElementById('pumpOffBtn').onclick = () => sendCommand("A2");
+        document.getElementById('clearWaterBtn').onclick = () => clearCurrentNodeWater();
+        document.getElementById('setThresholdBtn').onclick = () => {
+            let val = parseFloat(document.getElementById('flowThreshold').value);
+            if (!isNaN(val)) flowThreshold = val;
+            showToast(`水流量阈值已设为 ${flowThreshold} L/s`);
+        };
+    }
+    
+    // 启动
+    function init() {
+        loadHistoryFromStorage();
+        initCharts();
+        startPolling();
+        initNodeSwitching();
+        initStatButtons();
+        initControls();
+        refreshUI();
+        updateStatistics();
+    }
+    init();
+</script>
+</body>
+</html>
